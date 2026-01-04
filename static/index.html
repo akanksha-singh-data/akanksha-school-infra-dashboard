@@ -1,0 +1,1259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bihar School Infrastructure Dashboard</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Inter', sans-serif; background: #f0f2f5; color: #1a1a2e; }
+
+        .header {
+            background: linear-gradient(135deg, #1a1a2e, #0f3460);
+            color: white; padding: 15px 25px;
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        .header h1 { font-size: 1.3rem; }
+        .header-stats { display: flex; gap: 30px; }
+        .header-stat { text-align: center; }
+        .header-stat .value { font-size: 1.5rem; font-weight: 700; color: #e94560; }
+        .header-stat .label { font-size: 0.7rem; opacity: 0.8; }
+
+        .main { min-height: calc(100vh - 70px); }
+
+        .filter-select {
+            padding: 8px 12px; border: 1px solid #ddd; border-radius: 6px;
+            font-size: 0.85rem; background: white;
+        }
+
+        .content { padding: 20px 30px; overflow-y: auto; }
+
+        .section-title {
+            font-size: 1.1rem;
+            font-weight: 700;
+            margin: 30px 0 20px;
+            padding: 12px 20px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            background: linear-gradient(135deg, #1a1a2e, #16213e);
+            color: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(26,26,46,0.3);
+            position: relative;
+            overflow: hidden;
+        }
+        .section-title::before {
+            content: '';
+            width: 5px;
+            height: 100%;
+            position: absolute;
+            left: 0;
+            top: 0;
+            background: linear-gradient(180deg, #e94560, #ff6b8a);
+            border-radius: 12px 0 0 12px;
+        }
+        .section-title::after {
+            content: '';
+            position: absolute;
+            right: 20px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 40px;
+            height: 40px;
+            background: rgba(233,69,96,0.2);
+            border-radius: 50%;
+            animation: titlePulse 2s infinite;
+        }
+        @keyframes titlePulse {
+            0%, 100% { transform: translateY(-50%) scale(1); opacity: 0.5; }
+            50% { transform: translateY(-50%) scale(1.2); opacity: 0.8; }
+        }
+
+        .cards-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; }
+        .card {
+            background: linear-gradient(145deg, #ffffff, #f8f9fa);
+            border-radius: 16px;
+            padding: 20px;
+            box-shadow:
+                0 10px 30px rgba(0,0,0,0.08),
+                0 5px 15px rgba(0,0,0,0.05),
+                inset 0 -2px 5px rgba(0,0,0,0.02);
+            border: 1px solid rgba(255,255,255,0.8);
+            position: relative;
+            overflow: hidden;
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            transform-style: preserve-3d;
+        }
+        .card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, var(--card-accent, #e94560), var(--card-accent-light, #ff6b8a));
+            border-radius: 16px 16px 0 0;
+        }
+        .card::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent);
+            transition: left 0.6s ease;
+        }
+        .card:hover {
+            transform: translateY(-8px) scale(1.02);
+            box-shadow:
+                0 20px 40px rgba(0,0,0,0.12),
+                0 10px 20px rgba(0,0,0,0.08),
+                inset 0 -2px 5px rgba(0,0,0,0.02);
+        }
+        .card:hover::after {
+            left: 100%;
+        }
+        .card-title {
+            font-size: 0.95rem;
+            font-weight: 700;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #f0f0f0;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .card-title::before {
+            content: '';
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--card-accent, #e94560);
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.6; transform: scale(1.2); }
+        }
+
+        .stat-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 12px;
+            margin: 6px 0;
+            background: linear-gradient(135deg, #f8f9fa, #ffffff);
+            border-radius: 10px;
+            border-left: 3px solid transparent;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+        .stat-row::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 0;
+            height: 100%;
+            width: 0;
+            background: linear-gradient(90deg, rgba(76,175,80,0.1), transparent);
+            transition: width 0.4s ease;
+        }
+        .stat-row:hover {
+            transform: translateX(5px);
+            border-left-color: var(--row-color, #e94560);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+        }
+        .stat-row:hover::before {
+            width: 100%;
+        }
+        .stat-label {
+            font-size: 0.8rem;
+            color: #555;
+            font-weight: 500;
+            z-index: 1;
+        }
+        .stat-value {
+            font-size: 1rem;
+            font-weight: 700;
+            z-index: 1;
+            padding: 4px 10px;
+            border-radius: 20px;
+            background: rgba(0,0,0,0.04);
+        }
+        .stat-yes {
+            color: #2e7d32;
+            background: rgba(76,175,80,0.15);
+        }
+        .stat-no {
+            color: #c62828;
+            background: rgba(239,83,80,0.15);
+        }
+        .stat-neutral {
+            color: #1565c0;
+            background: rgba(21,101,192,0.15);
+        }
+
+        .progress-bar {
+            height: 8px;
+            background: linear-gradient(90deg, #f0f0f0, #e8e8e8);
+            border-radius: 10px;
+            margin-top: 12px;
+            overflow: hidden;
+            display: flex;
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .progress-yes {
+            background: linear-gradient(90deg, #43a047, #66bb6a);
+            border-radius: 10px 0 0 10px;
+            position: relative;
+            animation: progressGrow 1s ease-out;
+        }
+        .progress-yes::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent);
+            animation: shimmer 2s infinite;
+        }
+        .progress-no {
+            background: linear-gradient(90deg, #e53935, #ef5350);
+            border-radius: 0 10px 10px 0;
+            animation: progressGrow 1s ease-out;
+        }
+        @keyframes progressGrow {
+            from { width: 0; }
+        }
+        @keyframes shimmer {
+            0% { transform: translateX(-100%); }
+            100% { transform: translateX(100%); }
+        }
+
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+
+        /* Card accent colors */
+        .card[data-type="water"] { --card-accent: #1565c0; --card-accent-light: #42a5f5; }
+        .card[data-type="electricity"] { --card-accent: #f9a825; --card-accent-light: #ffca28; }
+        .card[data-type="toilet"] { --card-accent: #2e7d32; --card-accent-light: #66bb6a; }
+        .card[data-type="library"] { --card-accent: #7b1fa2; --card-accent-light: #ab47bc; }
+        .card[data-type="ramp"] { --card-accent: #00838f; --card-accent-light: #26c6da; }
+        .card[data-type="handwash"] { --card-accent: #ef6c00; --card-accent-light: #ffa726; }
+        .card[data-type="kitchen"] { --card-accent: #c62828; --card-accent-light: #ef5350; }
+        .card[data-type="building"] { --card-accent: #37474f; --card-accent-light: #78909c; }
+        .card[data-type="wall"] { --card-accent: #5d4037; --card-accent-light: #8d6e63; }
+        .card[data-type="furniture"] { --card-accent: #4527a0; --card-accent-light: #7e57c2; }
+        .card[data-type="toilets"] { --card-accent: #0277bd; --card-accent-light: #29b6f6; }
+        .card[data-type="cwsn"] { --card-accent: #ad1457; --card-accent-light: #ec407a; }
+        .card[data-type="rooms"] { --card-accent: #558b2f; --card-accent-light: #8bc34a; }
+
+        /* Stagger animation for cards */
+        .cards-grid .card:nth-child(1) { animation: cardFadeIn 0.5s ease 0.1s both; }
+        .cards-grid .card:nth-child(2) { animation: cardFadeIn 0.5s ease 0.2s both; }
+        .cards-grid .card:nth-child(3) { animation: cardFadeIn 0.5s ease 0.3s both; }
+        .cards-grid .card:nth-child(4) { animation: cardFadeIn 0.5s ease 0.4s both; }
+        .cards-grid .card:nth-child(5) { animation: cardFadeIn 0.5s ease 0.5s both; }
+        .cards-grid .card:nth-child(6) { animation: cardFadeIn 0.5s ease 0.6s both; }
+        .cards-grid .card:nth-child(7) { animation: cardFadeIn 0.5s ease 0.7s both; }
+        @keyframes cardFadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(30px) scale(0.9);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+
+        .grid-3 .card { animation: cardFadeIn 0.5s ease 0.2s both; }
+
+        .map-card { grid-column: span 1; }
+        .map-controls { display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: 10px; }
+        .map-btn {
+            padding: 5px 10px; font-size: 0.7rem; border: 1px solid #ddd;
+            background: white; border-radius: 12px; cursor: pointer;
+        }
+        .map-btn.active { background: #1a1a2e; color: white; border-color: #1a1a2e; }
+        .map-wrapper { height: 500px; display: flex; align-items: center; justify-content: center; }
+        .map-wrapper svg { max-width: 100%; max-height: 100%; }
+        .map-card-full { width: 100%; }
+        .chart-card-full { width: 100%; }
+        .map-legend {
+            display: flex; justify-content: center; gap: 8px; margin-top: 10px;
+            flex-wrap: wrap; font-size: 0.65rem;
+        }
+        .legend-item { display: flex; align-items: center; gap: 3px; }
+        .legend-color { width: 12px; height: 12px; border-radius: 2px; }
+
+        .chart-container { height: 280px; }
+        .chart-container-large { height: 450px; }
+
+        .chart-card-block {
+            width: 100%;
+            margin-bottom: 20px;
+            background: linear-gradient(145deg, #ffffff, #f5f5f5);
+            border-radius: 16px;
+            box-shadow: 8px 8px 16px #d1d1d1, -8px -8px 16px #ffffff;
+            padding: 20px;
+            border: 1px solid rgba(255,255,255,0.8);
+        }
+        .chart-card-block .card-title {
+            font-size: 1rem;
+            font-weight: 700;
+            color: #1a1a2e;
+            margin-bottom: 12px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #e94560;
+        }
+        .chart-summary {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            margin-bottom: 15px;
+            padding: 12px;
+            background: linear-gradient(135deg, #f8f9fa, #e9ecef);
+            border-radius: 10px;
+            border-left: 4px solid #e94560;
+        }
+        .chart-summary-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 12px;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 2px 2px 6px rgba(0,0,0,0.1);
+        }
+        .chart-summary-color {
+            width: 14px;
+            height: 14px;
+            border-radius: 4px;
+        }
+        .chart-summary-label {
+            font-size: 0.8rem;
+            color: #666;
+        }
+        .chart-summary-value {
+            font-size: 0.95rem;
+            font-weight: 700;
+            color: #1a1a2e;
+        }
+        .chart-container-block {
+            height: 500px;
+            background: linear-gradient(180deg, rgba(255,255,255,0.9), rgba(245,245,245,0.9));
+            border-radius: 12px;
+            padding: 10px;
+        }
+
+        .block-section { margin-top: 15px; display: none; }
+        .block-header {
+            background: #e3f2fd; padding: 12px 15px; border-radius: 8px;
+            margin-bottom: 10px;
+        }
+        .block-header h3 { font-size: 1rem; color: #1565c0; }
+        .block-header p { font-size: 0.8rem; color: #666; }
+
+        .tooltip {
+            position: fixed; background: rgba(0,0,0,0.9); color: white;
+            padding: 10px; border-radius: 6px; font-size: 0.75rem;
+            pointer-events: none; z-index: 1000; display: none; max-width: 200px;
+        }
+
+        .loading { text-align: center; padding: 20px; color: #666; }
+        .spinner {
+            width: 24px; height: 24px; border: 3px solid #f3f3f3;
+            border-top-color: #e94560; border-radius: 50%;
+            animation: spin 1s linear infinite; margin: 0 auto 10px;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        @media (max-width: 1200px) {
+            .cards-grid { grid-template-columns: repeat(2, 1fr); }
+            .grid-3 { grid-template-columns: 1fr; }
+        }
+        @media (max-width: 768px) {
+            .cards-grid { grid-template-columns: 1fr; }
+            .content { padding: 15px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="tooltip" id="tooltip"></div>
+
+    <header class="header">
+        <div>
+            <h1>Bihar School Infrastructure Dashboard</h1>
+            <span style="font-size:0.75rem;opacity:0.7">2024-25</span>
+        </div>
+        <div class="header-stats">
+            <div class="header-stat">
+                <div class="value" id="h-schools">--</div>
+                <div class="label">SCHOOLS</div>
+            </div>
+            <div class="header-stat">
+                <div class="value" id="h-districts">--</div>
+                <div class="label">DISTRICTS</div>
+            </div>
+            <div class="header-stat">
+                <div class="value" id="h-blocks">--</div>
+                <div class="label">BLOCKS</div>
+            </div>
+        </div>
+    </header>
+
+    <div class="main">
+        <main class="content">
+            <div class="section-title">Basic Facilities (School Count)</div>
+            <div class="cards-grid" id="basic-cards">
+                <!-- Filled by JS -->
+            </div>
+
+            <div class="section-title">Building & Infrastructure</div>
+            <div class="grid-3" id="infra-cards">
+                <!-- Filled by JS -->
+            </div>
+
+            <div class="section-title">Numerical Statistics (Total Count)</div>
+            <div class="cards-grid" id="numerical-cards">
+                <!-- Filled by JS -->
+            </div>
+
+            <div class="section-title">District Heatmap</div>
+            <div class="card map-card-full">
+                <div class="map-controls">
+                    <label style="font-size:0.8rem;font-weight:600;margin-right:8px;">Select Metric:</label>
+                    <select id="metric-select" class="filter-select" style="width:300px;" onchange="changeMetric()">
+                        <optgroup label="── Basic Facilities (Schools Count) ──">
+                            <option value="water_yes">Drinking Water - Available (Schools)</option>
+                            <option value="water_no">Drinking Water - Not Available (Schools)</option>
+                            <option value="electricity_yes">Electricity - Available (Schools)</option>
+                            <option value="electricity_no">Electricity - Not Available (Schools)</option>
+                            <option value="electricity_nf">Electricity - Not Functional (Schools)</option>
+                            <option value="toilet_available">Toilet - Available (Schools)</option>
+                            <option value="toilet_not_available">Toilet - Not Available (Schools)</option>
+                            <option value="library_yes">Library - Available (Schools)</option>
+                            <option value="library_no">Library - Not Available (Schools)</option>
+                            <option value="ramp_yes">Ramp - Available (Schools)</option>
+                            <option value="ramp_no">Ramp - Not Available (Schools)</option>
+                            <option value="handwash_yes">Handwash Facility - Available (Schools)</option>
+                            <option value="handwash_no">Handwash Facility - Not Available (Schools)</option>
+                            <option value="kitchen_yes">Kitchen Shed - Available (Schools)</option>
+                            <option value="kitchen_no">Kitchen Shed - Not Available (Schools)</option>
+                        </optgroup>
+                        <optgroup label="── Building Status (Schools Count) ──">
+                            <option value="building_govt">Government Owned Building (Schools)</option>
+                            <option value="building_rentfree">Rent Free Building (Schools)</option>
+                            <option value="building_rented">Rented Building (Schools)</option>
+                            <option value="building_none">No Building - Open Place (Schools)</option>
+                        </optgroup>
+                        <optgroup label="── Boundary Wall (Schools Count) ──">
+                            <option value="wall_pucca">Pucca Boundary Wall (Schools)</option>
+                            <option value="wall_broken">Pucca but Broken Wall (Schools)</option>
+                            <option value="wall_partial">Partial Boundary Wall (Schools)</option>
+                            <option value="wall_none">No Boundary Wall (Schools)</option>
+                        </optgroup>
+                        <optgroup label="── Furniture (Schools Count) ──">
+                            <option value="furniture_full">Furniture - Full Available (Schools)</option>
+                            <option value="furniture_partial">Furniture - Partially Available (Schools)</option>
+                            <option value="furniture_none">Furniture - Not Available (Schools)</option>
+                        </optgroup>
+                        <optgroup label="── Toilet Infrastructure (Units Count) ──">
+                            <option value="total_toilets">Total Toilets (Units)</option>
+                            <option value="toilet_boys">Boys Toilets - Total (Units)</option>
+                            <option value="toilet_boys_func">Boys Toilets - Functional (Units)</option>
+                            <option value="toilet_girls">Girls Toilets - Total (Units)</option>
+                            <option value="toilet_girls_func">Girls Toilets - Functional (Units)</option>
+                        </optgroup>
+                        <optgroup label="── CWSN Toilets (Units Count) ──">
+                            <option value="cwsn_boys">CWSN Boys Toilets - Total (Units)</option>
+                            <option value="cwsn_boys_func">CWSN Boys Toilets - Functional (Units)</option>
+                            <option value="cwsn_girls">CWSN Girls Toilets - Total (Units)</option>
+                            <option value="cwsn_girls_func">CWSN Girls Toilets - Functional (Units)</option>
+                        </optgroup>
+                        <optgroup label="── Building Rooms (Rooms Count) ──">
+                            <option value="pucca_rooms">Pucca Building Rooms (Rooms)</option>
+                            <option value="kuchcha_rooms">Kuchcha Building Rooms (Rooms)</option>
+                            <option value="under_construction">Rooms Under Construction (Rooms)</option>
+                            <option value="tent_schools">Tent Schools (Count)</option>
+                        </optgroup>
+                        <optgroup label="── Other Infrastructure ──">
+                            <option value="computer_labs">Computer Labs (Labs Count)</option>
+                        </optgroup>
+                    </select>
+                </div>
+                <div class="map-wrapper" id="map"></div>
+                <div class="map-legend" id="map-legend"></div>
+            </div>
+
+            <div class="block-section" id="block-section">
+                <div class="block-header">
+                    <h3 id="block-district">--</h3>
+                    <p><span id="block-count">--</span> Blocks | <span id="block-schools">--</span> Schools</p>
+                </div>
+
+                <div class="section-title">Basic Facilities - Block-wise Comparison</div>
+
+                <div class="chart-card-block">
+                    <div class="card-title">Drinking Water (Available vs Not Available)</div>
+                    <div class="chart-summary" id="summaryWater"></div>
+                    <div class="chart-container-block"><canvas id="chartWater"></canvas></div>
+                </div>
+
+                <div class="chart-card-block">
+                    <div class="card-title">Electricity (Available vs Not Available vs Not Functional)</div>
+                    <div class="chart-summary" id="summaryElectricity"></div>
+                    <div class="chart-container-block"><canvas id="chartElectricity"></canvas></div>
+                </div>
+
+                <div class="chart-card-block">
+                    <div class="card-title">Toilet (Available vs Not Available)</div>
+                    <div class="chart-summary" id="summaryToilet"></div>
+                    <div class="chart-container-block"><canvas id="chartToilet"></canvas></div>
+                </div>
+
+                <div class="chart-card-block">
+                    <div class="card-title">Library (Available vs Not Available)</div>
+                    <div class="chart-summary" id="summaryLibrary"></div>
+                    <div class="chart-container-block"><canvas id="chartLibrary"></canvas></div>
+                </div>
+
+                <div class="chart-card-block">
+                    <div class="card-title">Ramp (Available vs Not Available)</div>
+                    <div class="chart-summary" id="summaryRamp"></div>
+                    <div class="chart-container-block"><canvas id="chartRamp"></canvas></div>
+                </div>
+
+                <div class="chart-card-block">
+                    <div class="card-title">Handwash Facility (Available vs Not Available)</div>
+                    <div class="chart-summary" id="summaryHandwash"></div>
+                    <div class="chart-container-block"><canvas id="chartHandwash"></canvas></div>
+                </div>
+
+                <div class="chart-card-block">
+                    <div class="card-title">Kitchen Shed (Available vs Not Available)</div>
+                    <div class="chart-summary" id="summaryKitchen"></div>
+                    <div class="chart-container-block"><canvas id="chartKitchen"></canvas></div>
+                </div>
+
+                <div class="section-title">Building & Infrastructure - Block-wise Comparison</div>
+
+                <div class="chart-card-block">
+                    <div class="card-title">Building Status (Govt vs Rent Free vs Rented vs Open Place)</div>
+                    <div class="chart-summary" id="summaryBuilding"></div>
+                    <div class="chart-container-block"><canvas id="chartBuilding"></canvas></div>
+                </div>
+
+                <div class="chart-card-block">
+                    <div class="card-title">Boundary Wall (Pucca vs Broken vs Partial vs None)</div>
+                    <div class="chart-summary" id="summaryWall"></div>
+                    <div class="chart-container-block"><canvas id="chartWall"></canvas></div>
+                </div>
+
+                <div class="chart-card-block">
+                    <div class="card-title">Furniture (Full vs Partial vs None)</div>
+                    <div class="chart-summary" id="summaryFurniture"></div>
+                    <div class="chart-container-block"><canvas id="chartFurniture"></canvas></div>
+                </div>
+
+                <div class="section-title">Toilet Infrastructure - Block-wise Comparison</div>
+
+                <div class="chart-card-block">
+                    <div class="card-title">Boys Toilets (Total vs Functional)</div>
+                    <div class="chart-summary" id="summaryToiletBoys"></div>
+                    <div class="chart-container-block"><canvas id="chartToiletBoys"></canvas></div>
+                </div>
+
+                <div class="chart-card-block">
+                    <div class="card-title">Girls Toilets (Total vs Functional)</div>
+                    <div class="chart-summary" id="summaryToiletGirls"></div>
+                    <div class="chart-container-block"><canvas id="chartToiletGirls"></canvas></div>
+                </div>
+
+                <div class="section-title">CWSN Toilets - Block-wise Comparison</div>
+
+                <div class="chart-card-block">
+                    <div class="card-title">CWSN Boys Toilets (Total vs Functional)</div>
+                    <div class="chart-summary" id="summaryCwsnBoys"></div>
+                    <div class="chart-container-block"><canvas id="chartCwsnBoys"></canvas></div>
+                </div>
+
+                <div class="chart-card-block">
+                    <div class="card-title">CWSN Girls Toilets (Total vs Functional)</div>
+                    <div class="chart-summary" id="summaryCwsnGirls"></div>
+                    <div class="chart-container-block"><canvas id="chartCwsnGirls"></canvas></div>
+                </div>
+
+                <div class="section-title">Building Rooms & Other - Block-wise Comparison</div>
+
+                <div class="chart-card-block">
+                    <div class="card-title">Building Rooms (Pucca vs Kuchcha vs Under Construction)</div>
+                    <div class="chart-summary" id="summaryRooms"></div>
+                    <div class="chart-container-block"><canvas id="chartRooms"></canvas></div>
+                </div>
+
+                <div class="chart-card-block">
+                    <div class="card-title">Other Infrastructure (Computer Labs & Tent Schools)</div>
+                    <div class="chart-summary" id="summaryOther"></div>
+                    <div class="chart-container-block"><canvas id="chartOther"></canvas></div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        const API = 'https://akanksha-school-infra-dashboard.onrender.com';
+        let districtStats = [], currentMetric = 'water_yes';
+        let blockCharts = {};
+
+        const metricLabels = {
+            water_yes: "Drinking Water - Available",
+            water_no: "Drinking Water - Not Available",
+            electricity_yes: "Electricity - Available",
+            electricity_no: "Electricity - Not Available",
+            electricity_nf: "Electricity - Not Functional",
+            toilet_available: "Toilet - Available",
+            toilet_not_available: "Toilet - Not Available",
+            library_yes: "Library - Available",
+            library_no: "Library - Not Available",
+            ramp_yes: "Ramp - Available",
+            ramp_no: "Ramp - Not Available",
+            handwash_yes: "Handwash - Available",
+            handwash_no: "Handwash - Not Available",
+            kitchen_yes: "Kitchen Shed - Available",
+            kitchen_no: "Kitchen Shed - Not Available",
+            building_govt: "Govt Owned Building",
+            building_rentfree: "Rent Free Building",
+            building_rented: "Rented Building",
+            building_none: "No Building (Open)",
+            wall_pucca: "Pucca Wall",
+            wall_broken: "Broken Wall",
+            wall_partial: "Partial Wall",
+            wall_none: "No Wall",
+            furniture_full: "Full Furniture",
+            furniture_partial: "Partial Furniture",
+            furniture_none: "No Furniture",
+            total_toilets: "Total Toilets",
+            toilet_boys: "Boys Toilets (Total)",
+            toilet_boys_func: "Boys Toilets (Functional)",
+            toilet_girls: "Girls Toilets (Total)",
+            toilet_girls_func: "Girls Toilets (Functional)",
+            cwsn_boys: "CWSN Boys Toilets",
+            cwsn_boys_func: "CWSN Boys (Functional)",
+            cwsn_girls: "CWSN Girls Toilets",
+            cwsn_girls_func: "CWSN Girls (Functional)",
+            pucca_rooms: "Pucca Rooms",
+            kuchcha_rooms: "Kuchcha Rooms",
+            under_construction: "Under Construction",
+            tent_schools: "Tent Schools",
+            computer_labs: "Computer Labs"
+        };
+
+        const metricUnits = {
+            water_yes: "schools", water_no: "schools",
+            electricity_yes: "schools", electricity_no: "schools", electricity_nf: "schools",
+            toilet_available: "schools", toilet_not_available: "schools",
+            library_yes: "schools", library_no: "schools",
+            ramp_yes: "schools", ramp_no: "schools",
+            handwash_yes: "schools", handwash_no: "schools",
+            kitchen_yes: "schools", kitchen_no: "schools",
+            building_govt: "schools", building_rentfree: "schools", building_rented: "schools", building_none: "schools",
+            wall_pucca: "schools", wall_broken: "schools", wall_partial: "schools", wall_none: "schools",
+            furniture_full: "schools", furniture_partial: "schools", furniture_none: "schools",
+            total_toilets: "units", toilet_boys: "units", toilet_boys_func: "units",
+            toilet_girls: "units", toilet_girls_func: "units",
+            cwsn_boys: "units", cwsn_boys_func: "units", cwsn_girls: "units", cwsn_girls_func: "units",
+            pucca_rooms: "rooms", kuchcha_rooms: "rooms", under_construction: "rooms",
+            tent_schools: "count", computer_labs: "labs"
+        };
+
+        document.addEventListener('DOMContentLoaded', init);
+
+        async function init() {
+            await Promise.all([loadDashboard(), loadDistrictStats()]);
+        }
+
+        async function loadDashboard() {
+            const res = await fetch(`${API}/api/dashboard`);
+            const data = await res.json();
+            renderDashboard(data);
+        }
+
+        function renderDashboard(data) {
+            const { summary, categorical: cat, numerical: num } = data;
+
+            // Header
+            document.getElementById('h-schools').textContent = summary.total_schools.toLocaleString();
+            document.getElementById('h-districts').textContent = summary.total_districts;
+            document.getElementById('h-blocks').textContent = summary.total_blocks;
+
+            // Basic facilities cards
+            document.getElementById('basic-cards').innerHTML = `
+                ${facilityCard('Drinking Water', cat.drinking_water, '#1565c0', 'water')}
+                ${facilityCard('Electricity', cat.electricity, '#f9a825', 'electricity')}
+                ${facilityCard('Toilet', cat.toilet, '#2e7d32', 'toilet')}
+                ${facilityCard('Library', cat.library, '#7b1fa2', 'library')}
+                ${facilityCard('Ramp', cat.ramp, '#00838f', 'ramp')}
+                ${facilityCard('Handwash', cat.handwash, '#ef6c00', 'handwash')}
+                ${facilityCard('Kitchen Shed', cat.kitchen_shed, '#c62828', 'kitchen')}
+            `;
+
+            // Infrastructure cards
+            document.getElementById('infra-cards').innerHTML = `
+                <div class="card" data-type="building">
+                    <div class="card-title" style="color:#37474f">Building Status</div>
+                    ${statRow('Government Owned', cat.building_status.government, 'neutral')}
+                    ${statRow('Rent Free', cat.building_status.rent_free, 'neutral')}
+                    ${statRow('Rented', cat.building_status.rented, 'neutral')}
+                    ${statRow('Other Dept', cat.building_status.other_dept, 'neutral')}
+                    ${statRow('No Building', cat.building_status.no_building, 'no')}
+                </div>
+                <div class="card" data-type="wall">
+                    <div class="card-title" style="color:#5d4037">Boundary Wall</div>
+                    ${statRow('Pucca', cat.boundary_wall.pucca, 'yes')}
+                    ${statRow('Pucca (Broken)', cat.boundary_wall.broken, 'neutral')}
+                    ${statRow('Partial', cat.boundary_wall.partial, 'neutral')}
+                    ${statRow('No Wall', cat.boundary_wall.none, 'no')}
+                    ${statRow('Other', cat.boundary_wall.other, 'neutral')}
+                </div>
+                <div class="card" data-type="furniture">
+                    <div class="card-title" style="color:#4527a0">Furniture</div>
+                    ${statRow('Full Available', cat.furniture.full, 'yes')}
+                    ${statRow('Partial', cat.furniture.partial, 'neutral')}
+                    ${statRow('Not Available', cat.furniture.none, 'no')}
+                </div>
+            `;
+
+            // Numerical cards
+            document.getElementById('numerical-cards').innerHTML = `
+                <div class="card" data-type="toilets">
+                    <div class="card-title" style="color:#0277bd">Total Toilets</div>
+                    ${statRow('All Toilets', num.total_toilets, 'neutral')}
+                    ${statRow('Boys Toilets', num.toilet_boys, 'neutral')}
+                    ${statRow('Boys Functional', num.toilet_boys_functional, 'yes')}
+                    ${statRow('Girls Toilets', num.toilet_girls, 'neutral')}
+                    ${statRow('Girls Functional', num.toilet_girls_functional, 'yes')}
+                </div>
+                <div class="card" data-type="cwsn">
+                    <div class="card-title" style="color:#ad1457">CWSN Toilets</div>
+                    ${statRow('Boys CWSN', num.toilet_cwsn_boys, 'neutral')}
+                    ${statRow('Girls CWSN', num.toilet_cwsn_girls, 'neutral')}
+                </div>
+                <div class="card" data-type="rooms">
+                    <div class="card-title" style="color:#558b2f">Building Rooms</div>
+                    ${statRow('Pucca Rooms', num.pucca_rooms, 'yes')}
+                    ${statRow('Kuchcha Rooms', num.kuchcha_rooms, 'neutral')}
+                    ${statRow('Under Construction', num.rooms_underconstruction, 'neutral')}
+                </div>
+            `;
+        }
+
+        function facilityCard(title, data, color, type) {
+            const total = (data.yes || 0) + (data.no || 0) + (data.not_functional || 0);
+            const yesPct = total ? ((data.yes / total) * 100).toFixed(1) : 0;
+            const noPct = total ? (((data.no || 0) + (data.not_functional || 0)) / total * 100).toFixed(1) : 0;
+
+            return `
+                <div class="card" data-type="${type}">
+                    <div class="card-title" style="color:${color}">${title}</div>
+                    <div class="stat-row">
+                        <span class="stat-label">Available</span>
+                        <span class="stat-value stat-yes">${(data.yes || 0).toLocaleString()}</span>
+                    </div>
+                    <div class="stat-row">
+                        <span class="stat-label">Not Available</span>
+                        <span class="stat-value stat-no">${(data.no || 0).toLocaleString()}</span>
+                    </div>
+                    ${data.not_functional !== undefined ? `
+                    <div class="stat-row">
+                        <span class="stat-label">Not Functional</span>
+                        <span class="stat-value stat-neutral">${data.not_functional.toLocaleString()}</span>
+                    </div>` : ''}
+                    <div class="progress-bar">
+                        <div class="progress-yes" style="width:${yesPct}%"></div>
+                        <div class="progress-no" style="width:${noPct}%"></div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function statRow(label, value, type) {
+            return `
+                <div class="stat-row">
+                    <span class="stat-label">${label}</span>
+                    <span class="stat-value stat-${type}">${(value || 0).toLocaleString()}</span>
+                </div>
+            `;
+        }
+
+        async function loadDistrictStats() {
+            const res = await fetch(`${API}/api/district-stats`);
+            const data = await res.json();
+            districtStats = data.stats;
+            await loadMap();
+        }
+
+        async function loadMap() {
+            const res = await fetch(`${API}/api/svg/bihar`);
+            const svg = await res.text();
+            document.getElementById('map').innerHTML = svg;
+            applyMapColors();
+        }
+
+        function applyMapColors() {
+            const svg = document.querySelector('#map svg');
+            if (!svg) return;
+
+            const counts = districtStats.map(s => s[currentMetric]);
+            const max = Math.max(...counts), min = Math.min(...counts);
+
+            updateLegend(min, max);
+
+            districtStats.forEach(s => {
+                const path = svg.querySelector(`#${s.svg_id}`);
+                if (path) {
+                    const color = getColor(s[currentMetric], min, max);
+                    path.setAttribute('fill', color);
+                    path.style.cursor = 'pointer';
+
+                    path.onmouseenter = (e) => showTooltip(e, s);
+                    path.onmouseleave = hideTooltip;
+                    path.onmousemove = moveTooltip;
+                    path.onclick = () => loadBlockData(s.name);
+                }
+            });
+        }
+
+        function getColor(val, min, max) {
+            const norm = max > min ? (val - min) / (max - min) : 0.5;
+            if (norm >= 0.8) return '#1a9850';
+            if (norm >= 0.6) return '#66bd63';
+            if (norm >= 0.4) return '#a6d96a';
+            if (norm >= 0.2) return '#fee08b';
+            if (norm >= 0.1) return '#fdae61';
+            return '#d73027';
+        }
+
+        function updateLegend(min, max) {
+            const step = Math.round((max - min) / 5);
+            document.getElementById('map-legend').innerHTML = `
+                <div class="legend-item"><div class="legend-color" style="background:#1a9850"></div>${(min+step*4).toLocaleString()}+</div>
+                <div class="legend-item"><div class="legend-color" style="background:#66bd63"></div>${(min+step*3).toLocaleString()}</div>
+                <div class="legend-item"><div class="legend-color" style="background:#a6d96a"></div>${(min+step*2).toLocaleString()}</div>
+                <div class="legend-item"><div class="legend-color" style="background:#fee08b"></div>${(min+step).toLocaleString()}</div>
+                <div class="legend-item"><div class="legend-color" style="background:#fdae61"></div>${(min+Math.round(step*0.5)).toLocaleString()}</div>
+                <div class="legend-item"><div class="legend-color" style="background:#d73027"></div>0-${Math.round(step*0.5).toLocaleString()}</div>
+            `;
+        }
+
+        function changeMetric() {
+            currentMetric = document.getElementById('metric-select').value;
+            applyMapColors();
+        }
+
+        function showTooltip(e, s) {
+            const label = metricLabels[currentMetric] || currentMetric;
+            const unit = metricUnits[currentMetric] || '';
+            const value = s[currentMetric] || 0;
+            document.getElementById('tooltip').innerHTML = `
+                <strong>${s.name}</strong><br>
+                Total Schools: ${s.total.toLocaleString()}<br>
+                ${label}: ${value.toLocaleString()} ${unit}<br>
+                <small>Click for block details</small>
+            `;
+            document.getElementById('tooltip').style.display = 'block';
+            moveTooltip(e);
+        }
+
+        function moveTooltip(e) {
+            const t = document.getElementById('tooltip');
+            t.style.left = (e.clientX + 10) + 'px';
+            t.style.top = (e.clientY + 10) + 'px';
+        }
+
+        function hideTooltip() { document.getElementById('tooltip').style.display = 'none'; }
+
+        async function loadBlockData(district) {
+            const res = await fetch(`${API}/api/blocks/${encodeURIComponent(district)}`);
+            const data = await res.json();
+
+            document.getElementById('block-section').style.display = 'block';
+            document.getElementById('block-district').textContent = district;
+            document.getElementById('block-count').textContent = data.blocks.length;
+            document.getElementById('block-schools').textContent = data.blocks.reduce((a, b) => a + b.total, 0).toLocaleString();
+
+            document.getElementById('block-section').scrollIntoView({ behavior: 'smooth' });
+            renderBlockCharts(data.blocks);
+        }
+
+        function renderBlockCharts(blocks) {
+            const labels = blocks.map(b => b.name.length > 15 ? b.name.slice(0, 15) + '..' : b.name);
+
+            // Destroy all existing charts
+            Object.keys(blockCharts).forEach(key => {
+                if (blockCharts[key]) blockCharts[key].destroy();
+            });
+            blockCharts = {};
+
+            // Calculate district totals
+            const totals = {
+                water: { yes: 0, no: 0 },
+                electricity: { yes: 0, no: 0, nf: 0 },
+                toilet: { yes: 0, no: 0 },
+                library: { yes: 0, no: 0 },
+                ramp: { yes: 0, no: 0 },
+                handwash: { yes: 0, no: 0 },
+                kitchen: { yes: 0, no: 0 },
+                building: { govt: 0, rentfree: 0, rented: 0, none: 0 },
+                wall: { pucca: 0, broken: 0, partial: 0, none: 0 },
+                furniture: { full: 0, partial: 0, none: 0 },
+                toilet_infra: { boys: 0, boys_func: 0, girls: 0, girls_func: 0 },
+                cwsn: { boys: 0, boys_func: 0, girls: 0, girls_func: 0 },
+                rooms: { pucca: 0, kuchcha: 0, under_construction: 0, tent: 0 },
+                computer_labs: 0
+            };
+
+            blocks.forEach(b => {
+                totals.water.yes += b.water.yes; totals.water.no += b.water.no;
+                totals.electricity.yes += b.electricity.yes; totals.electricity.no += b.electricity.no; totals.electricity.nf += b.electricity.nf;
+                totals.toilet.yes += b.toilet.yes; totals.toilet.no += b.toilet.no;
+                totals.library.yes += b.library.yes; totals.library.no += b.library.no;
+                totals.ramp.yes += b.ramp.yes; totals.ramp.no += b.ramp.no;
+                totals.handwash.yes += b.handwash.yes; totals.handwash.no += b.handwash.no;
+                totals.kitchen.yes += b.kitchen.yes; totals.kitchen.no += b.kitchen.no;
+                totals.building.govt += b.building.govt; totals.building.rentfree += b.building.rentfree;
+                totals.building.rented += b.building.rented; totals.building.none += b.building.none;
+                totals.wall.pucca += b.wall.pucca; totals.wall.broken += b.wall.broken;
+                totals.wall.partial += b.wall.partial; totals.wall.none += b.wall.none;
+                totals.furniture.full += b.furniture.full; totals.furniture.partial += b.furniture.partial; totals.furniture.none += b.furniture.none;
+                totals.toilet_infra.boys += b.toilet_infra.boys; totals.toilet_infra.boys_func += b.toilet_infra.boys_func;
+                totals.toilet_infra.girls += b.toilet_infra.girls; totals.toilet_infra.girls_func += b.toilet_infra.girls_func;
+                totals.cwsn.boys += b.cwsn.boys; totals.cwsn.boys_func += b.cwsn.boys_func;
+                totals.cwsn.girls += b.cwsn.girls; totals.cwsn.girls_func += b.cwsn.girls_func;
+                totals.rooms.pucca += b.rooms.pucca; totals.rooms.kuchcha += b.rooms.kuchcha;
+                totals.rooms.under_construction += b.rooms.under_construction; totals.rooms.tent += b.rooms.tent;
+                totals.computer_labs += b.computer_labs;
+            });
+
+            // Helper to create summary HTML
+            function summaryHTML(items) {
+                return items.map(i => `
+                    <div class="chart-summary-item">
+                        <div class="chart-summary-color" style="background:${i.color}"></div>
+                        <span class="chart-summary-label">${i.label}:</span>
+                        <span class="chart-summary-value">${i.value.toLocaleString()}</span>
+                    </div>
+                `).join('');
+            }
+
+            // Render summaries
+            document.getElementById('summaryWater').innerHTML = summaryHTML([
+                { label: 'Available', value: totals.water.yes, color: '#4caf50' },
+                { label: 'Not Available', value: totals.water.no, color: '#ef5350' }
+            ]);
+            document.getElementById('summaryElectricity').innerHTML = summaryHTML([
+                { label: 'Available', value: totals.electricity.yes, color: '#4caf50' },
+                { label: 'Not Available', value: totals.electricity.no, color: '#ef5350' },
+                { label: 'Not Functional', value: totals.electricity.nf, color: '#ff9800' }
+            ]);
+            document.getElementById('summaryToilet').innerHTML = summaryHTML([
+                { label: 'Available', value: totals.toilet.yes, color: '#4caf50' },
+                { label: 'Not Available', value: totals.toilet.no, color: '#ef5350' }
+            ]);
+            document.getElementById('summaryLibrary').innerHTML = summaryHTML([
+                { label: 'Available', value: totals.library.yes, color: '#4caf50' },
+                { label: 'Not Available', value: totals.library.no, color: '#ef5350' }
+            ]);
+            document.getElementById('summaryRamp').innerHTML = summaryHTML([
+                { label: 'Available', value: totals.ramp.yes, color: '#4caf50' },
+                { label: 'Not Available', value: totals.ramp.no, color: '#ef5350' }
+            ]);
+            document.getElementById('summaryHandwash').innerHTML = summaryHTML([
+                { label: 'Available', value: totals.handwash.yes, color: '#4caf50' },
+                { label: 'Not Available', value: totals.handwash.no, color: '#ef5350' }
+            ]);
+            document.getElementById('summaryKitchen').innerHTML = summaryHTML([
+                { label: 'Available', value: totals.kitchen.yes, color: '#4caf50' },
+                { label: 'Not Available', value: totals.kitchen.no, color: '#ef5350' }
+            ]);
+            document.getElementById('summaryBuilding').innerHTML = summaryHTML([
+                { label: 'Govt Owned', value: totals.building.govt, color: '#1565c0' },
+                { label: 'Rent Free', value: totals.building.rentfree, color: '#4caf50' },
+                { label: 'Rented', value: totals.building.rented, color: '#ff9800' },
+                { label: 'No Building', value: totals.building.none, color: '#ef5350' }
+            ]);
+            document.getElementById('summaryWall').innerHTML = summaryHTML([
+                { label: 'Pucca', value: totals.wall.pucca, color: '#4caf50' },
+                { label: 'Broken', value: totals.wall.broken, color: '#ff9800' },
+                { label: 'Partial', value: totals.wall.partial, color: '#ffeb3b' },
+                { label: 'None', value: totals.wall.none, color: '#ef5350' }
+            ]);
+            document.getElementById('summaryFurniture').innerHTML = summaryHTML([
+                { label: 'Full', value: totals.furniture.full, color: '#4caf50' },
+                { label: 'Partial', value: totals.furniture.partial, color: '#ff9800' },
+                { label: 'None', value: totals.furniture.none, color: '#ef5350' }
+            ]);
+            document.getElementById('summaryToiletBoys').innerHTML = summaryHTML([
+                { label: 'Total Units', value: totals.toilet_infra.boys, color: '#1565c0' },
+                { label: 'Functional', value: totals.toilet_infra.boys_func, color: '#4caf50' }
+            ]);
+            document.getElementById('summaryToiletGirls').innerHTML = summaryHTML([
+                { label: 'Total Units', value: totals.toilet_infra.girls, color: '#e91e63' },
+                { label: 'Functional', value: totals.toilet_infra.girls_func, color: '#4caf50' }
+            ]);
+            document.getElementById('summaryCwsnBoys').innerHTML = summaryHTML([
+                { label: 'Total Units', value: totals.cwsn.boys, color: '#1565c0' },
+                { label: 'Functional', value: totals.cwsn.boys_func, color: '#4caf50' }
+            ]);
+            document.getElementById('summaryCwsnGirls').innerHTML = summaryHTML([
+                { label: 'Total Units', value: totals.cwsn.girls, color: '#e91e63' },
+                { label: 'Functional', value: totals.cwsn.girls_func, color: '#4caf50' }
+            ]);
+            document.getElementById('summaryRooms').innerHTML = summaryHTML([
+                { label: 'Pucca Rooms', value: totals.rooms.pucca, color: '#4caf50' },
+                { label: 'Kuchcha Rooms', value: totals.rooms.kuchcha, color: '#ff9800' },
+                { label: 'Under Construction', value: totals.rooms.under_construction, color: '#2196f3' }
+            ]);
+            document.getElementById('summaryOther').innerHTML = summaryHTML([
+                { label: 'Computer Labs', value: totals.computer_labs, color: '#9c27b0' },
+                { label: 'Tent Schools', value: totals.rooms.tent, color: '#795548' }
+            ]);
+
+            // 3D-style chart options
+            const chart3DOpts = {
+                responsive: true, maintainAspectRatio: false, indexAxis: 'y',
+                plugins: {
+                    legend: { position: 'top', labels: { boxWidth: 14, font: { size: 11, weight: 'bold' }, padding: 15 } }
+                },
+                scales: {
+                    x: { beginAtZero: true, stacked: true, grid: { color: 'rgba(0,0,0,0.08)' }, ticks: { font: { size: 10 } } },
+                    y: { stacked: true, ticks: { font: { size: 10, weight: '500' } }, grid: { display: false } }
+                },
+                elements: {
+                    bar: { borderWidth: 2, borderRadius: 4, borderSkipped: false }
+                }
+            };
+
+            const groupedOpts = {
+                ...chart3DOpts,
+                scales: {
+                    x: { beginAtZero: true, stacked: false, grid: { color: 'rgba(0,0,0,0.08)' }, ticks: { font: { size: 10 } } },
+                    y: { stacked: false, ticks: { font: { size: 10, weight: '500' } }, grid: { display: false } }
+                }
+            };
+
+            // Basic Facilities Charts
+            blockCharts.chartWater = new Chart(document.getElementById('chartWater'), {
+                type: 'bar',
+                data: {
+                    labels,
+                    datasets: [
+                        { label: 'Available', data: blocks.map(b => b.water.yes), backgroundColor: 'rgba(76,175,80,0.85)', borderColor: '#388e3c' },
+                        { label: 'Not Available', data: blocks.map(b => b.water.no), backgroundColor: 'rgba(239,83,80,0.85)', borderColor: '#c62828' }
+                    ]
+                },
+                options: chart3DOpts
+            });
+
+            blockCharts.chartElectricity = new Chart(document.getElementById('chartElectricity'), {
+                type: 'bar',
+                data: {
+                    labels,
+                    datasets: [
+                        { label: 'Available', data: blocks.map(b => b.electricity.yes), backgroundColor: 'rgba(76,175,80,0.85)', borderColor: '#388e3c' },
+                        { label: 'Not Available', data: blocks.map(b => b.electricity.no), backgroundColor: 'rgba(239,83,80,0.85)', borderColor: '#c62828' },
+                        { label: 'Not Functional', data: blocks.map(b => b.electricity.nf), backgroundColor: 'rgba(255,152,0,0.85)', borderColor: '#ef6c00' }
+                    ]
+                },
+                options: chart3DOpts
+            });
+
+            blockCharts.chartToilet = new Chart(document.getElementById('chartToilet'), {
+                type: 'bar',
+                data: {
+                    labels,
+                    datasets: [
+                        { label: 'Available', data: blocks.map(b => b.toilet.yes), backgroundColor: 'rgba(76,175,80,0.85)', borderColor: '#388e3c' },
+                        { label: 'Not Available', data: blocks.map(b => b.toilet.no), backgroundColor: 'rgba(239,83,80,0.85)', borderColor: '#c62828' }
+                    ]
+                },
+                options: chart3DOpts
+            });
+
+            blockCharts.chartLibrary = new Chart(document.getElementById('chartLibrary'), {
+                type: 'bar',
+                data: {
+                    labels,
+                    datasets: [
+                        { label: 'Available', data: blocks.map(b => b.library.yes), backgroundColor: 'rgba(76,175,80,0.85)', borderColor: '#388e3c' },
+                        { label: 'Not Available', data: blocks.map(b => b.library.no), backgroundColor: 'rgba(239,83,80,0.85)', borderColor: '#c62828' }
+                    ]
+                },
+                options: chart3DOpts
+            });
+
+            blockCharts.chartRamp = new Chart(document.getElementById('chartRamp'), {
+                type: 'bar',
+                data: {
+                    labels,
+                    datasets: [
+                        { label: 'Available', data: blocks.map(b => b.ramp.yes), backgroundColor: 'rgba(76,175,80,0.85)', borderColor: '#388e3c' },
+                        { label: 'Not Available', data: blocks.map(b => b.ramp.no), backgroundColor: 'rgba(239,83,80,0.85)', borderColor: '#c62828' }
+                    ]
+                },
+                options: chart3DOpts
+            });
+
+            blockCharts.chartHandwash = new Chart(document.getElementById('chartHandwash'), {
+                type: 'bar',
+                data: {
+                    labels,
+                    datasets: [
+                        { label: 'Available', data: blocks.map(b => b.handwash.yes), backgroundColor: 'rgba(76,175,80,0.85)', borderColor: '#388e3c' },
+                        { label: 'Not Available', data: blocks.map(b => b.handwash.no), backgroundColor: 'rgba(239,83,80,0.85)', borderColor: '#c62828' }
+                    ]
+                },
+                options: chart3DOpts
+            });
+
+            blockCharts.chartKitchen = new Chart(document.getElementById('chartKitchen'), {
+                type: 'bar',
+                data: {
+                    labels,
+                    datasets: [
+                        { label: 'Available', data: blocks.map(b => b.kitchen.yes), backgroundColor: 'rgba(76,175,80,0.85)', borderColor: '#388e3c' },
+                        { label: 'Not Available', data: blocks.map(b => b.kitchen.no), backgroundColor: 'rgba(239,83,80,0.85)', borderColor: '#c62828' }
+                    ]
+                },
+                options: chart3DOpts
+            });
+
+            // Building & Infrastructure Charts
+            blockCharts.chartBuilding = new Chart(document.getElementById('chartBuilding'), {
+                type: 'bar',
+                data: {
+                    labels,
+                    datasets: [
+                        { label: 'Govt Owned', data: blocks.map(b => b.building.govt), backgroundColor: 'rgba(21,101,192,0.85)', borderColor: '#0d47a1' },
+                        { label: 'Rent Free', data: blocks.map(b => b.building.rentfree), backgroundColor: 'rgba(76,175,80,0.85)', borderColor: '#388e3c' },
+                        { label: 'Rented', data: blocks.map(b => b.building.rented), backgroundColor: 'rgba(255,152,0,0.85)', borderColor: '#ef6c00' },
+                        { label: 'No Building', data: blocks.map(b => b.building.none), backgroundColor: 'rgba(239,83,80,0.85)', borderColor: '#c62828' }
+                    ]
+                },
+                options: chart3DOpts
+            });
+
+            blockCharts.chartWall = new Chart(document.getElementById('chartWall'), {
+                type: 'bar',
+                data: {
+                    labels,
+                    datasets: [
+                        { label: 'Pucca', data: blocks.map(b => b.wall.pucca), backgroundColor: 'rgba(76,175,80,0.85)', borderColor: '#388e3c' },
+                        { label: 'Broken', data: blocks.map(b => b.wall.broken), backgroundColor: 'rgba(255,152,0,0.85)', borderColor: '#ef6c00' },
+                        { label: 'Partial', data: blocks.map(b => b.wall.partial), backgroundColor: 'rgba(255,235,59,0.85)', borderColor: '#f9a825' },
+                        { label: 'None', data: blocks.map(b => b.wall.none), backgroundColor: 'rgba(239,83,80,0.85)', borderColor: '#c62828' }
+                    ]
+                },
+                options: chart3DOpts
+            });
+
+            blockCharts.chartFurniture = new Chart(document.getElementById('chartFurniture'), {
+                type: 'bar',
+                data: {
+                    labels,
+                    datasets: [
+                        { label: 'Full', data: blocks.map(b => b.furniture.full), backgroundColor: 'rgba(76,175,80,0.85)', borderColor: '#388e3c' },
+                        { label: 'Partial', data: blocks.map(b => b.furniture.partial), backgroundColor: 'rgba(255,152,0,0.85)', borderColor: '#ef6c00' },
+                        { label: 'None', data: blocks.map(b => b.furniture.none), backgroundColor: 'rgba(239,83,80,0.85)', borderColor: '#c62828' }
+                    ]
+                },
+                options: chart3DOpts
+            });
+
+            // Toilet Infrastructure Charts
+            blockCharts.chartToiletBoys = new Chart(document.getElementById('chartToiletBoys'), {
+                type: 'bar',
+                data: {
+                    labels,
+                    datasets: [
+                        { label: 'Total', data: blocks.map(b => b.toilet_infra.boys), backgroundColor: 'rgba(21,101,192,0.85)', borderColor: '#0d47a1' },
+                        { label: 'Functional', data: blocks.map(b => b.toilet_infra.boys_func), backgroundColor: 'rgba(76,175,80,0.85)', borderColor: '#388e3c' }
+                    ]
+                },
+                options: groupedOpts
+            });
+
+            blockCharts.chartToiletGirls = new Chart(document.getElementById('chartToiletGirls'), {
+                type: 'bar',
+                data: {
+                    labels,
+                    datasets: [
+                        { label: 'Total', data: blocks.map(b => b.toilet_infra.girls), backgroundColor: 'rgba(233,30,99,0.85)', borderColor: '#c2185b' },
+                        { label: 'Functional', data: blocks.map(b => b.toilet_infra.girls_func), backgroundColor: 'rgba(76,175,80,0.85)', borderColor: '#388e3c' }
+                    ]
+                },
+                options: groupedOpts
+            });
+
+            // CWSN Toilets Charts
+            blockCharts.chartCwsnBoys = new Chart(document.getElementById('chartCwsnBoys'), {
+                type: 'bar',
+                data: {
+                    labels,
+                    datasets: [
+                        { label: 'Total', data: blocks.map(b => b.cwsn.boys), backgroundColor: 'rgba(21,101,192,0.85)', borderColor: '#0d47a1' },
+                        { label: 'Functional', data: blocks.map(b => b.cwsn.boys_func), backgroundColor: 'rgba(76,175,80,0.85)', borderColor: '#388e3c' }
+                    ]
+                },
+                options: groupedOpts
+            });
+
+            blockCharts.chartCwsnGirls = new Chart(document.getElementById('chartCwsnGirls'), {
+                type: 'bar',
+                data: {
+                    labels,
+                    datasets: [
+                        { label: 'Total', data: blocks.map(b => b.cwsn.girls), backgroundColor: 'rgba(233,30,99,0.85)', borderColor: '#c2185b' },
+                        { label: 'Functional', data: blocks.map(b => b.cwsn.girls_func), backgroundColor: 'rgba(76,175,80,0.85)', borderColor: '#388e3c' }
+                    ]
+                },
+                options: groupedOpts
+            });
+
+            // Building Rooms & Other Charts
+            blockCharts.chartRooms = new Chart(document.getElementById('chartRooms'), {
+                type: 'bar',
+                data: {
+                    labels,
+                    datasets: [
+                        { label: 'Pucca', data: blocks.map(b => b.rooms.pucca), backgroundColor: 'rgba(76,175,80,0.85)', borderColor: '#388e3c' },
+                        { label: 'Kuchcha', data: blocks.map(b => b.rooms.kuchcha), backgroundColor: 'rgba(255,152,0,0.85)', borderColor: '#ef6c00' },
+                        { label: 'Under Construction', data: blocks.map(b => b.rooms.under_construction), backgroundColor: 'rgba(33,150,243,0.85)', borderColor: '#1565c0' }
+                    ]
+                },
+                options: chart3DOpts
+            });
+
+            blockCharts.chartOther = new Chart(document.getElementById('chartOther'), {
+                type: 'bar',
+                data: {
+                    labels,
+                    datasets: [
+                        { label: 'Computer Labs', data: blocks.map(b => b.computer_labs), backgroundColor: 'rgba(156,39,176,0.85)', borderColor: '#7b1fa2' },
+                        { label: 'Tent Schools', data: blocks.map(b => b.rooms.tent), backgroundColor: 'rgba(121,85,72,0.85)', borderColor: '#5d4037' }
+                    ]
+                },
+                options: groupedOpts
+            });
+        }
+
+    </script>
+</body>
+</html>
